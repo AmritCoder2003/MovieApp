@@ -1,98 +1,150 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { View, Image, Text, ActivityIndicator, FlatList } from "react-native";
+import { images } from "@/constants/images";
+import { icons } from "@/constants/icons";
+import SearchBar from "@/components/SearchBar";
+import useFetch from "@/services/useFetch";
+import { fetchMovies } from "@/services/api";
+import { useRouter } from "expo-router";
+import MovieCard from "@/components/MovieCard";
+import { getTrendingMovies } from "@/services/metrics";
+import MaskedView from "@react-native-masked-view/masked-view";
+import { LinearGradient } from "expo-linear-gradient";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function Index() {
+  const router = useRouter();
 
-export default function HomeScreen() {
+  const {
+    data: trendingMovies,
+    loading: trendingLoading,
+    error: trendingError,
+  } = useFetch(getTrendingMovies); // remove false to auto-fetch
+
+  const {
+    data: movies,
+    loading: moviesLoading,
+    error: moviesError,
+  } = useFetch(() => fetchMovies({ query: "" }));
+
+  if (moviesLoading || trendingLoading) {
+    return (
+      <View className="flex-1 bg-black justify-center items-center">
+        <ActivityIndicator size="large" color="#0000ff" />
+      </View>
+    );
+  }
+
+  if (moviesError || trendingError) {
+    return (
+      <View className="flex-1 bg-black justify-center items-center">
+        <Text className="text-white">
+          {moviesError?.message || trendingError?.message}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View className="flex-1 bg-black">
+      <Image
+        source={images.bg}
+        style={{ position: "absolute", width: "100%", height: "100%" }}
+      />
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <FlatList
+        data={movies}
+        keyExtractor={(item, index) => item.id?.toString() ?? index.toString()}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
+        numColumns={3}
+        columnWrapperStyle={{
+          justifyContent: "flex-start",
+          gap: 20,
+          paddingRight: 5,
+          marginBottom: 10,
+        }}
+        ListHeaderComponent={
+          <View>
+            <Image
+              source={icons.logo}
+              className="w-12 h-10 mt-20 mb-5 mx-auto"
+            />
+
+            <SearchBar
+              onPress={() => router.push("/search")}
+              placeholder="Search for a movie"
+              value=""
+              onChangeText={() => {}}
+            />
+
+            {trendingMovies && trendingMovies.length > 0 && (
+              <View className="mt-10">
+                <Text className="text-lg text-white font-bold mb-3">
+                  Trending Movies
+                </Text>
+                <FlatList
+                  data={trendingMovies}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(item, index) =>
+                    item.movie_id?.toString() ??
+                    item.$id?.toString() ??
+                    index.toString()
+                  }
+                  className="mb-3 mt-3"
+                  contentContainerStyle={{ gap: 26 }}
+                  renderItem={({ item, index }) => (
+                    <View style={{ width: 120 }}>
+                      <Image
+                        source={{ uri: item.poster_url }}
+                        className="w-full h-40 rounded-lg"
+                        resizeMode="cover"
+                      />
+                      <MaskedView
+                        style={{
+                          position: "absolute",
+                          top: 5,
+                          left: 5,
+                          width: 30,
+                          height: 30,
+                        }}
+                        maskElement={
+                          <Text
+                            style={{
+                              fontSize: 25,
+                              fontWeight: "900",
+                              color: "black",
+                              textAlign: "center",
+                            }}
+                          >
+                            #{index + 1}
+                          </Text>
+                        }
+                      >
+                        <LinearGradient
+                          colors={["#f9fdf9ff", "#f0f9f2ff"]}
+                          style={{ flex: 1, borderRadius: 6 }}
+                        />
+                      </MaskedView>
+                      <Text
+                        className="text-white text-xs mt-2"
+                        numberOfLines={1}
+                      >
+                        {item.title}
+                      </Text>
+                    </View>
+                  )}
+                />
+              </View>
+            )}
+
+            <Text className="text-lg text-white font-bold mt-10 mb-3">
+              Latest Movies
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => <MovieCard {...item} />}
+        showsVerticalScrollIndicator={false}
+        className="mt-2 pb-32"
+      />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
